@@ -1,0 +1,102 @@
+[package]
+name = "gpui-plugins"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-or-later OR AGPL-3.0-or-later OR Apache-2.0"
+description = "Cross-platform OS, hardware, and device plugins for GPUI (iOS, Android, macOS, Windows, Linux)"
+repository = "https://github.com/mrchypark/gpui-plugins"
+keywords = ["gui", "gpui", "plugins", "cross-platform", "hardware"]
+categories = ["gui", "os"]
+readme = "README.md"
+
+[features]
+default = [
+    "shared_preferences",
+    "path_provider",
+    "package_info",
+    "device_info",
+    "connectivity",
+    "network_info",
+    "vibration",
+    "battery",
+    "share",
+    "sensors",
+    "permission_handler",
+    "location",
+    "audio",
+    "local_auth",
+    "in_app_review",
+    "contacts",
+    "maps_launcher",
+    "calendar",
+    "microphone",
+    "media_session",
+    "background",
+]
+shared_preferences = ["dep:directories", "dep:serde_json"]
+path_provider = ["dep:directories"]
+package_info = []
+device_info = []
+connectivity = []
+network_info = []
+vibration = []
+battery = []
+share = []
+sensors = []
+permission_handler = []
+location = []
+audio = ["dep:rodio"]
+local_auth = []
+in_app_review = []
+contacts = []
+maps_launcher = []
+calendar = []
+microphone = ["dep:cpal", "dep:hound"]
+media_session = []
+background = []
+ble = ["dep:btleplug", "dep:tokio"]
+
+[dependencies]
+log = "0.4"
+parking_lot = "0.13"
+futures = "0.3"
+btleplug = { version = "=0.13.5", path = "src/ble/vendor/btleplug-0.13.5", optional = true }
+tokio = { version = "1", features = ["rt", "time"], optional = true }
+
+[build-dependencies]
+cc = "1"
+
+# ── Desktop (macOS / Windows / Linux) ────────────────────────────────────────
+
+[target.'cfg(not(any(target_os = "ios", target_os = "android")))'.dependencies]
+directories = { version = "6", optional = true }
+serde_json = { version = "1", optional = true }
+cpal = { version = "0.15", optional = true }
+hound = { version = "3.5", optional = true }
+rodio = { version = "0.20", default-features = false, features = ["symphonia-wav", "symphonia-mp3", "symphonia-flac", "symphonia-vorbis", "symphonia-aac", "symphonia-isomp4"], optional = true }
+
+# ── macOS ────────────────────────────────────────────────────────────────────
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+block2 = "0.6"
+libc = "0.2"
+
+# ── iOS ──────────────────────────────────────────────────────────────────────
+
+[target.'cfg(target_os = "ios")'.dependencies]
+objc2 = "0.6"
+block2 = "0.6"
+libc = "0.2"
+core-foundation = "0.10"
+core-foundation-sys = "0.8"
+core-graphics = "0.24"
+uuid = { version = "1", features = ["v4", "v5"] }
+
+# ── Android ──────────────────────────────────────────────────────────────────
+
+[target.'cfg(target_os = "android")'.dependencies]
+jni = "0.22"
+libc = "0.2"
+ndk-context = "0.1"
+ndk-sys = "0.6"

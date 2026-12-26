@@ -2,43 +2,66 @@
 
 Cross-platform, feature-gated OS, hardware, and device plugins for GPUI applications across **iOS, Android, macOS, Windows, and Linux**.
 
-## Purpose
+Zero dependency on `gpui`, `gpui-fast`, or `gpui-mobile` — works with any GPUI host runtime.
 
-Keep the GPUI core window/renderer engine lean by separating optional OS/device/PIM integrations into dedicated feature-gated plugins:
-
-- **`gpui-fast`** — Core windowing, renderer, layout, input/IME, and desktop OS shell (`gpui::Platform` for macOS, Windows, Linux).
-- **`gpui-mobile`** — Mobile runtime and platform views (iOS, Android).
-- **`gpui-plugins`** — Unified cross-platform APIs for device hardware, permissions, standard paths, audio/media, biometrics, and OS PIM services.
-
-## Responsibility Boundary
+## Architecture Boundary
 
 | Layer | Owner | Capabilities |
 | --- | --- | --- |
-| **Core OS Shell** *(already in GPUI)* | `gpui` / `gpui-fast` | `credentials` (Keychain / Credential Manager), `prompt_for_paths` / `prompt_for_new_path` / `reveal_path` / `open_with_system`, `open_url` / `on_open_urls` / `register_url_scheme`, `show_system_notification` / `dismiss_system_notification`, `clipboard`, `screen_capture_sources`, `prevent_idle_sleep`, `displays`, `window_appearance`, `set_menus` |
-| **Core Desktop Gaps** | `gpui-fast` | Window transparency/overlay surfaces, desktop accessibility (`NSAccessibility` / UIA / AT-SPI), parity fixes in existing `Platform` trait methods |
-| **Mobile Runtime & Views** | `gpui-mobile` | iOS/Android event loop, native `platform_view_element`, mobile camera/AR overlay composition |
-| **Device / Hardware / PIM Plugins** | **`gpui-plugins`** | `path_provider`, `microphone`, `audio`, `camera`, `local_auth`, `location`, `calendar`, `contacts`, `ble`, `sensors`, `share`, `permission_handler`, `webview`, `shared_preferences` |
+| **Core OS Shell** *(already in GPUI)* | `gpui` / `gpui-fast` / `gpui-mobile` | `clipboard`, `secure_storage` (`credentials`), `file_selector` (`prompt_for_paths`), `notifications`, `url_launcher` (`open_url`), `deeplink` (`on_open_urls`), windowing, menus, displays, screen capture, power/idle sleep |
+| **Mobile Runtime & Views** | `gpui-mobile` | iOS/Android event loop, `platform_view_element`, view-coupled modules (`ar`, `camera`, `image_picker`, `maps`, `video_player`, `webview`) |
+| **Device / Hardware / OS Plugins** | **`gpui-plugins`** | 22 feature-gated plugins below |
 
-> Desktop apps should use `gpui` / `gpui-fast` directly for capabilities already provided by `trait Platform` instead of duplicating them in plugins.
+## Implemented Plugins (22)
 
-## Implementation Strategy
+| Feature | iOS | Android | macOS | Windows / Linux |
+| --- | :---: | :---: | :---: | :---: |
+| `path_provider` | Foundation | JNI (`getFilesDir`/`getCacheDir`) | `directories` + backup xattr | `directories` |
+| `shared_preferences` | `NSUserDefaults` | `SharedPreferences` | JSON atomic store | JSON atomic store |
+| `package_info` | `NSBundle` | `PackageManager` | `NSBundle` (fallback: exe) | exe metadata |
+| `device_info` | `UIDevice` + `uname` | `Build` + `Settings` | `NSProcessInfo` + `uname` | OS/arch/host |
+| `local_auth` | `LAContext` | `BiometricPrompt` | `LAContext` (Touch ID) | `ErrorNotAvailable` |
+| `contacts` | `CNContactStore` | `ContactsContract` | `CNContactStore` | empty list |
+| `calendar` | `EKEventStore` | `CalendarContract` | `EKEventStore` | unsupported error |
+| `permission_handler` | Apple frameworks | `ActivityCompat` | `AVFoundation`/`Contacts`/`EventKit`/`CoreLocation` | unsupported error |
+| `microphone` | `AVAudioRecorder`/`Engine` | `MediaRecorder`/`AudioRecord` | `cpal` + `hound` (WAV) | `cpal` + `hound` (WAV) |
+| `audio` | `AVQueuePlayer` | `MediaPlayer` | `rodio` | `rodio` |
+| `maps_launcher` | Apple Maps URL | Geo intent | `open` (Apple Maps) | `cmd`/`xdg-open` (Google Maps) |
+| `network_info` | `NWPathMonitor`/ifaddrs | `WifiManager` | UDP local IPv4 | UDP local IPv4 |
+| `ble` *(opt-in)* | `btleplug` (CoreBluetooth) | `btleplug` (vendored fixes) | `btleplug` (CoreBluetooth) | `btleplug` (WinRT/BlueZ) |
+| `location` | `CoreLocation` | GMS/LocationManager | geometry helpers + error | geometry helpers + error |
+| `sensors` | `CoreMotion` | `SensorManager` | unsupported error | unsupported error |
+| `media_session` | `MPNowPlayingInfoCenter` | `MediaSession` | unsupported error | unsupported error |
+| `battery` | `UIDevice` | `BatteryManager` | `-1` / `Unknown` | `-1` / `Unknown` |
+| `connectivity` | `NWPathMonitor` | `ConnectivityManager` | `None` | `None` |
+| `share` | `UIActivityViewController` | `Intent.ACTION_SEND` | unsupported error | unsupported error |
+| `vibration` | `UIImpactFeedbackGenerator` | `Vibrator` | unsupported error | unsupported error |
+| `background` | `BGTaskScheduler` | `WorkManager` | unsupported error | unsupported error |
+| `in_app_review` | `SKStoreReviewController` | Play In-App Review | unsupported error | unsupported error |
 
-1. **Unify `gpui-mobile/src/packages/*` APIs** behind feature-gated modules/crates so apps avoid `#[cfg(target_os = ...)]` branching and per-app Objective-C/Win32 shims.
-2. **Wrap mature Rust crates on desktop** where available:
-   - `path_provider` → [`directories`](https://crates.io/crates/directories)
-   - `microphone` / `audio` → [`cpal`](https://crates.io/crates/cpal) / [`rodio`](https://crates.io/crates/rodio)
-   - `camera` → [`nokhwa`](https://crates.io/crates/nokhwa)
-   - `ble` → [`btleplug`](https://crates.io/crates/btleplug)
-3. **Use thin native OS bindings only where required** (`LocalAuthentication` / Windows Hello, `CoreLocation`, `EventKit`, `Contacts`). Unsupported capabilities on a target OS return explicit `Unsupported` errors.
+## Android Host Integration
 
-## Planned Priority Tiers
+Host runtimes (such as `gpui-mobile`) register JNI callbacks during initialization:
 
-- **P0 — Core Cross-Platform**: `path_provider`, `microphone`, `audio`, `local_auth`
-- **P1 — Device & Capture**: `camera`, `permission_handler`, `share`, `ble`
-- **P2 — OS PIM & Sensors**: `location`, `calendar`, `contacts`, `sensors`, `webview`
+```rust
+gpui_plugins::android_host::register_host(java_vm, activity_as_ptr);
+```
+
+When not explicitly registered, `android_host` falls back to `ndk_context::android_context()`.
+
+## Verification
+
+- `cargo test` (macOS): 46 passed, 0 failed
+- `cargo check --features ble` (macOS)
+- `cargo check --target aarch64-apple-ios-sim` (iOS Simulator, default and `--features ble`)
+- `cargo check --target aarch64-linux-android` (Android)
 
 ## Related Repositories & Issues
 
-- [`mrchypark/gpui-fast#1`](https://github.com/mrchypark/gpui-fast/issues/1) — Desktop core platform items (accessibility, transparent surface, existing `Platform` parity)
-- [`mrchypark/gpui-mobile#14`](https://github.com/mrchypark/gpui-mobile/issues/14) — Original mobile package / desktop parity discussion
 - [`mrchypark/gpui-plugins#1`](https://github.com/mrchypark/gpui-plugins/issues/1) — Architecture & unification roadmap
+- [`mrchypark/gpui-fast#1`](https://github.com/mrchypark/gpui-fast/issues/1) — Desktop core platform items
+- [`mrchypark/gpui-mobile#14`](https://github.com/mrchypark/gpui-mobile/issues/14) — Extraction & desktop parity discussion
+
+## License
+
+Dual/triple-licensed under `GPL-3.0-or-later OR AGPL-3.0-or-later OR Apache-2.0` (matching `gpui-mobile`).
