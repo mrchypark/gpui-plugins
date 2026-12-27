@@ -2,7 +2,7 @@
 
 #[cfg(target_os = "android")]
 mod android;
-#[cfg(target_os = "ios")]
+#[cfg(any(target_os = "ios", target_os = "macos"))]
 mod ios;
 
 /// Current network connectivity status.
@@ -20,7 +20,7 @@ pub enum ConnectivityStatus {
 /// This describes the local network path, not verified Internet access.
 /// iOS waits at most one second for a native path snapshot (iOS 12+).
 pub fn check_connectivity() -> ConnectivityStatus {
-    #[cfg(target_os = "ios")]
+    #[cfg(any(target_os = "ios", target_os = "macos"))]
     {
         ios::check_connectivity()
     }
@@ -28,13 +28,13 @@ pub fn check_connectivity() -> ConnectivityStatus {
     {
         android::check_connectivity()
     }
-    #[cfg(not(any(target_os = "ios", target_os = "android")))]
+    #[cfg(not(any(target_os = "ios", target_os = "android", target_os = "macos")))]
     {
         ConnectivityStatus::None
     }
 }
 
-#[cfg(any(target_os = "ios", test))]
+#[cfg(any(target_os = "ios", target_os = "macos", test))]
 fn classify_path(connected: bool, wifi: bool, cellular: bool) -> ConnectivityStatus {
     if !connected {
         ConnectivityStatus::None

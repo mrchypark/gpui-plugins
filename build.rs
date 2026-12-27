@@ -67,5 +67,12 @@ fn main() {
         {
             println!("cargo:rustc-link-lib=framework=CoreLocation");
         }
+        if std::env::var_os("CARGO_FEATURE_CONNECTIVITY").is_some() {
+            println!("cargo:rustc-link-lib=framework=Network");
+        }
+        if std::env::var_os("CARGO_FEATURE_BATTERY").is_some() {
+            println!("cargo:rustc-link-lib=framework=IOKit");
+            println!("cargo:rustc-link-lib=framework=CoreFoundation");
+        }
     }
 }

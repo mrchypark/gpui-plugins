@@ -4,6 +4,8 @@
 mod android;
 #[cfg(target_os = "ios")]
 mod ios;
+#[cfg(target_os = "macos")]
+mod macos;
 
 /// Battery charging state.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -41,7 +43,11 @@ pub fn battery_level() -> i32 {
     {
         android::battery_level()
     }
-    #[cfg(not(any(target_os = "ios", target_os = "android")))]
+    #[cfg(target_os = "macos")]
+    {
+        macos::battery_level()
+    }
+    #[cfg(not(any(target_os = "ios", target_os = "android", target_os = "macos")))]
     {
         -1
     }
@@ -57,7 +63,11 @@ pub fn battery_state() -> BatteryState {
     {
         android::battery_state()
     }
-    #[cfg(not(any(target_os = "ios", target_os = "android")))]
+    #[cfg(target_os = "macos")]
+    {
+        macos::battery_state()
+    }
+    #[cfg(not(any(target_os = "ios", target_os = "android", target_os = "macos")))]
     {
         BatteryState::Unknown
     }
@@ -73,7 +83,11 @@ pub fn is_battery_save_mode() -> bool {
     {
         android::is_battery_save_mode()
     }
-    #[cfg(not(any(target_os = "ios", target_os = "android")))]
+    #[cfg(target_os = "macos")]
+    {
+        macos::is_battery_save_mode()
+    }
+    #[cfg(not(any(target_os = "ios", target_os = "android", target_os = "macos")))]
     {
         false
     }

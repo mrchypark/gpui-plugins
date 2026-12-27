@@ -139,4 +139,19 @@ mod desktop_tests {
         assert!(local_auth::get_available_biometrics().is_ok());
         assert_eq!(maps_launcher::is_available().unwrap(), true);
     }
+
+    #[test]
+    fn connectivity_battery_location_and_permission_service_query_cleanly() {
+        let _ = connectivity::check_connectivity();
+        let info = battery::battery_info();
+        assert!((-1..=100).contains(&info.level));
+        assert!(location::is_location_service_enabled().is_ok());
+        #[cfg(target_os = "macos")]
+        {
+            assert!(permission_handler::service_status(
+                permission_handler::Permission::LocationWhenInUse
+            )
+            .is_ok());
+        }
+    }
 }

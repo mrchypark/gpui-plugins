@@ -19,6 +19,8 @@ mod android_probe;
 mod events;
 #[cfg(target_os = "ios")]
 mod ios;
+#[cfg(target_os = "macos")]
+mod macos;
 mod stream;
 #[cfg(feature = "permission_handler")]
 pub use access::{check_location_access, request_location_access, LocationAccess};
@@ -88,7 +90,11 @@ pub fn is_location_service_enabled() -> Result<bool, String> {
     {
         android::is_location_service_enabled()
     }
-    #[cfg(not(any(target_os = "ios", target_os = "android")))]
+    #[cfg(target_os = "macos")]
+    {
+        macos::is_location_service_enabled()
+    }
+    #[cfg(not(any(target_os = "ios", target_os = "android", target_os = "macos")))]
     {
         Ok(false)
     }

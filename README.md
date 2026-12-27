@@ -29,11 +29,11 @@ Zero dependency on `gpui`, `gpui-fast`, or `gpui-mobile` — works with any GPUI
 | `maps_launcher` | Apple Maps URL | Geo intent | `open` (Apple Maps) | `cmd`/`xdg-open` (Google Maps) |
 | `network_info` | `NWPathMonitor`/ifaddrs | `WifiManager` | UDP local IPv4 | UDP local IPv4 |
 | `ble` *(opt-in)* | `btleplug` (CoreBluetooth) | `btleplug` (vendored fixes) | `btleplug` (CoreBluetooth) | `btleplug` (WinRT/BlueZ) |
-| `location` | `CoreLocation` | GMS/LocationManager | geometry helpers + error | geometry helpers + error |
+| `location` | `CoreLocation` | GMS/LocationManager | `CLLocationManager` service status + geometry helpers | geometry helpers |
 | `sensors` | `CoreMotion` | `SensorManager` | unsupported error | unsupported error |
 | `media_session` | `MPNowPlayingInfoCenter` | `MediaSession` | unsupported error | unsupported error |
-| `battery` | `UIDevice` | `BatteryManager` | `-1` / `Unknown` | `-1` / `Unknown` |
-| `connectivity` | `NWPathMonitor` | `ConnectivityManager` | `None` | `None` |
+| `battery` | `UIDevice` | `BatteryManager` | `IOKit` + `NSProcessInfo` low-power | `-1` / `Unknown` |
+| `connectivity` | `NWPathMonitor` | `ConnectivityManager` | `NWPathMonitor` (`Network.framework`) | `None` |
 | `share` | `UIActivityViewController` | `Intent.ACTION_SEND` | unsupported error | unsupported error |
 | `vibration` | `UIImpactFeedbackGenerator` | `Vibrator` | unsupported error | unsupported error |
 | `background` | `BGTaskScheduler` | `WorkManager` | unsupported error | unsupported error |
