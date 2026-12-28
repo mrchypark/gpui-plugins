@@ -1,6 +1,15 @@
 use super::{Calendar, CalendarEvent};
-use objc2::runtime::AnyObject;
-use objc2::{class, msg_send};
+use objc2::runtime::{AnyObject, Bool};
+use objc2::{Encoding, RefEncode, class, msg_send};
+
+#[repr(C)]
+struct CGColor {
+    _private: [u8; 0],
+}
+
+unsafe impl RefEncode for CGColor {
+    const ENCODING_REF: Encoding = Encoding::Pointer(&Encoding::Struct("CGColor", &[]));
+}
 
 /// EKEntityType.event = 0
 const EK_ENTITY_TYPE_EVENT: u64 = 0;
@@ -85,16 +94,16 @@ fn get_calendars_inner() -> Result<Vec<Calendar>, String> {
 
             let identifier: *mut AnyObject = msg_send![cal, calendarIdentifier];
             let title: *mut AnyObject = msg_send![cal, title];
-            let allows_modifications: bool = msg_send![cal, allowsContentModifications];
+            let allows_modifications: Bool = msg_send![cal, allowsContentModifications];
 
             // Get calendar color from CGColor
-            let cg_color: *mut AnyObject = msg_send![cal, CGColor];
+            let cg_color: *const CGColor = msg_send![cal, CGColor];
             let color = cgcolor_to_argb(cg_color);
 
             result.push(Calendar {
                 id: nsstring_to_string(identifier),
                 name: nsstring_to_string(title),
-                is_read_only: !allows_modifications,
+                is_read_only: !allows_modifications.as_bool(),
                 color,
             });
         }
@@ -190,9 +199,13 @@ fn get_events_inner(
             let location: *mut AnyObject = msg_send![event, location];
             let start: *mut AnyObject = msg_send![event, startDate];
             let end: *mut AnyObject = msg_send![event, endDate];
-            let is_all_day: bool = msg_send![event, isAllDay];
+            let is_all_day: Bool = msg_send![event, isAllDay];
             let cal: *mut AnyObject = msg_send![event, calendar];
-            let cal_id: *mut AnyObject = msg_send![cal, calendarIdentifier];
+            let cal_id = if cal.is_null() {
+                std::ptr::null_mut()
+            } else {
+                msg_send![cal, calendarIdentifier]
+            };
 
             result.push(CalendarEvent {
                 id: nsstring_to_string(event_identifier),
@@ -201,7 +214,7 @@ fn get_events_inner(
                 location: nsstring_to_string(location),
                 start_ms: ms_from_nsdate(start),
                 end_ms: ms_from_nsdate(end),
-                all_day: is_all_day,
+                all_day: is_all_day.as_bool(),
                 calendar_id: nsstring_to_string(cal_id),
             });
         }
@@ -254,7 +267,7 @@ fn create_event_inner(event: &CalendarEvent) -> Result<String, String> {
         let end_date = nsdate_from_ms(event.end_ms);
         let _: () = msg_send![ek_event, setEndDate: end_date];
 
-        let _: () = msg_send![ek_event, setAllDay: event.all_day];
+        let _: () = msg_send![ek_event, setAllDay: Bool::new(event.all_day)];
 
         // Find and set the calendar
         let all_calendars: *mut AnyObject =
@@ -276,13 +289,13 @@ fn create_event_inner(event: &CalendarEvent) -> Result<String, String> {
         }
 
         let mut error: *mut AnyObject = std::ptr::null_mut();
-        let success: bool = msg_send![store,
+        let success: Bool = msg_send![store,
             saveEvent: ek_event,
             span: EK_SPAN_THIS_EVENT,
             error: &mut error
         ];
 
-        if !success {
+        if !success.as_bool() {
             if !error.is_null() {
                 let desc: *mut AnyObject = msg_send![error, localizedDescription];
                 let err_str = nsstring_to_string(desc);
@@ -322,9 +335,9 @@ fn delete_event_inner(event_id: &str) -> Result<bool, String> {
             return Ok(false);
         }
 
-        let recurring: bool = msg_send![event, hasRecurrenceRules];
-        let detached: bool = msg_send![event, isDetached];
-        if recurring || detached {
+        let recurring: Bool = msg_send![event, hasRecurrenceRules];
+        let detached: Bool = msg_send![event, isDetached];
+        if recurring.as_bool() || detached.as_bool() {
             let _: () = msg_send![store, release];
             return Err(
                 "Recurring event deletion requires an explicit scope and is unsupported".into(),
@@ -332,13 +345,13 @@ fn delete_event_inner(event_id: &str) -> Result<bool, String> {
         }
 
         let mut error: *mut AnyObject = std::ptr::null_mut();
-        let success: bool = msg_send![store,
+        let success: Bool = msg_send![store,
             removeEvent: event,
             span: EK_SPAN_THIS_EVENT,
             error: &mut error
         ];
 
-        if !success {
+        if !success.as_bool() {
             if !error.is_null() {
                 let desc: *mut AnyObject = msg_send![error, localizedDescription];
                 let err_str = nsstring_to_string(desc);
@@ -355,7 +368,7 @@ fn delete_event_inner(event_id: &str) -> Result<bool, String> {
 }
 
 /// Convert a CGColor to an ARGB u32 value.
-unsafe fn cgcolor_to_argb(cg_color: *mut AnyObject) -> u32 {
+unsafe fn cgcolor_to_argb(cg_color: *const CGColor) -> u32 {
     if cg_color.is_null() {
         return 0xFF000000; // Default to opaque black
     }
@@ -363,7 +376,7 @@ unsafe fn cgcolor_to_argb(cg_color: *mut AnyObject) -> u32 {
     // Get the number of components
     let num_components: usize = {
         extern "C" {
-            fn CGColorGetNumberOfComponents(color: *const AnyObject) -> usize;
+            fn CGColorGetNumberOfComponents(color: *const CGColor) -> usize;
         }
         CGColorGetNumberOfComponents(cg_color)
     };
@@ -371,7 +384,7 @@ unsafe fn cgcolor_to_argb(cg_color: *mut AnyObject) -> u32 {
     // Get the component array
     let components: *const f64 = {
         extern "C" {
-            fn CGColorGetComponents(color: *const AnyObject) -> *const f64;
+            fn CGColorGetComponents(color: *const CGColor) -> *const f64;
         }
         CGColorGetComponents(cg_color)
     };
